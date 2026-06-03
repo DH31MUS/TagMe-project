@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-ag-bg: #15151e;
+  --color-ag-bg-alt: #1e1e2c;
+  --color-ag-green: #4ade80;
+  --color-terracotta: #c56a5c;
+  --color-terracotta-dark: #a85346;
+}

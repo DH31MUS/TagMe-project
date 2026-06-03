@@ -1,0 +1,1 @@
+const fs = require('fs'); const content = fs.readFileSync('public/logo.svg', 'utf-8'); const darkContent = content.replace(/<path d=/g, '<path fill="#FFFFFF" d='); fs.writeFileSync('public/logo-dark.svg', darkContent);

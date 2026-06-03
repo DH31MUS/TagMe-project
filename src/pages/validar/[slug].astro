@@ -1,0 +1,138 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { db } from '../../db';
+import { cards, accessLogs } from '../../db/schema';
+import { eq } from 'drizzle-orm';
+
+const { slug } = Astro.params;
+
+if (!slug) {
+  return Astro.redirect('/404');
+}
+
+const [card] = await db.select().from(cards).where(eq(cards.slug, slug));
+
+if (!card || !card.active) {
+  return Astro.redirect('/404');
+}
+
+let accessMessage = null;
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const submittedPin = formData.get('pin')?.toString();
+  
+  const isVerified = submittedPin === card.accessPin;
+  
+  await db.insert(accessLogs).values({
+    cardId: card.id,
+    deviceInfo: Astro.request.headers.get('user-agent') || 'iPad-Terminal',
+    verified: isVerified
+  });
+
+  if (isVerified) {
+    accessMessage = { type: 'success', text: 'Acceso Autorizado' };
+  } else {
+    accessMessage = { type: 'error', text: 'PIN Incorrecto. Acceso Denegado.' };
+  }
+}
+---
+
+<Layout title={`Validar Acceso - ${card.name}`}>
+  <main class="min-h-screen bg-gray-50 dark:bg-ag-bg flex items-center justify-center p-4 transition-colors duration-300 relative">
+    
+    <!-- Theme Toggle -->
+    <div class="absolute top-4 right-4">
+      <button id="theme-toggle" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-lg text-sm p-2.5 transition-colors">
+        <svg id="theme-toggle-dark-icon" class="hidden w-6 h-6" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+        <svg id="theme-toggle-light-icon" class="hidden w-6 h-6" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" fill-rule="evenodd" clip-rule="evenodd"></path></svg>
+      </button>
+    </div>
+
+    <div class="max-w-md w-full bg-white dark:bg-ag-bg-alt rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-800 transition-colors duration-300">
+      <div class="bg-emerald-800 dark:bg-ag-green/10 p-6 text-center border-b dark:border-gray-800">
+        <div class="mx-auto w-16 h-16 bg-white dark:bg-ag-bg rounded-full flex items-center justify-center mb-4 shadow-inner">
+          <svg class="w-8 h-8 text-emerald-800 dark:text-ag-green" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        </div>
+        <h2 class="text-2xl font-bold text-white dark:text-ag-green">Terminal de Acceso</h2>
+        <p class="text-emerald-100 dark:text-gray-300 mt-1">Empleado: {card.name}</p>
+      </div>
+
+      <div class="p-8">
+        {accessMessage ? (
+          <div class={`text-center p-6 rounded-xl border-2 mb-6 ${accessMessage.type === 'success' ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-900/50 dark:bg-green-900/20 dark:text-green-400' : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400'}`}>
+            <div class="flex justify-center mb-4">
+              {accessMessage.type === 'success' ? (
+                <svg class="w-16 h-16 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              ) : (
+                <svg class="w-16 h-16 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              )}
+            </div>
+            <h3 class="text-xl font-bold dark:text-white">{accessMessage.text}</h3>
+            
+            {accessMessage.type === 'success' && (
+              <p class="mt-2 text-sm opacity-80">Registrado a las {new Date().toLocaleTimeString()}</p>
+            )}
+            
+            <a href={`/validar/${card.slug}`} class={`mt-6 inline-block w-full py-2 rounded-lg text-white font-medium ${accessMessage.type === 'success' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}>
+              Nuevo Intento
+            </a>
+          </div>
+        ) : (
+          <form method="POST" class="space-y-6">
+            <div class="text-center">
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Ingresa tu PIN de seguridad</label>
+              <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required class="block w-full text-center tracking-[1em] text-3xl py-4 rounded-xl border-gray-300 dark:border-gray-700 shadow-sm focus:border-emerald-800 dark:focus:border-terracotta focus:ring-emerald-500 dark:focus:ring-terracotta bg-gray-50 dark:bg-ag-bg dark:text-white" placeholder="••••" />
+            </div>
+            <button type="submit" class="w-full flex justify-center py-4 px-4 border border-transparent rounded-xl shadow-md text-lg font-bold text-white bg-emerald-800 hover:bg-emerald-900 dark:bg-terracotta dark:hover:bg-terracotta-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition-colors">
+              Validar Identidad
+            </button>
+            <p class="text-center text-xs text-gray-400 dark:text-gray-500 mt-4">
+              Este acceso será registrado en la bitácora del sistema.
+            </p>
+          </form>
+        )}
+      </div>
+      <div class="bg-gray-50 dark:bg-ag-bg/50 px-6 py-4 border-t dark:border-gray-800 text-center">
+        <a href={`/tarjeta/${card.slug}`} class="text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500">
+          ← Volver a la tarjeta pública
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Theme toggle logic for Terminal
+    var themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+    var themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+    
+    if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        themeToggleLightIcon?.classList.remove('hidden');
+    } else {
+        themeToggleDarkIcon?.classList.remove('hidden');
+    }
+    
+    var themeToggleBtn = document.getElementById('theme-toggle');
+    themeToggleBtn?.addEventListener('click', function() {
+        themeToggleDarkIcon?.classList.toggle('hidden');
+        themeToggleLightIcon?.classList.toggle('hidden');
+        
+        if (localStorage.getItem('color-theme')) {
+            if (localStorage.getItem('color-theme') === 'light') {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('color-theme', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('color-theme', 'light');
+            }
+        } else {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('color-theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('color-theme', 'dark');
+            }
+        }
+    });
+  </script>
+</Layout>

@@ -1,0 +1,204 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { verifySessionCookie } from '../lib/auth';
+import { db } from '../db';
+import { cards, accessLogs } from '../db/schema';
+import { desc } from 'drizzle-orm';
+import { Icon } from 'astro-icon/components';
+
+// Verificación de sesión SSR
+const token = Astro.cookies.get("tagme_session")?.value;
+const user = token ? await verifySessionCookie(token) : null;
+
+if (!user) {
+  return Astro.redirect('/login');
+}
+
+// Cargar todas las tarjetas y logs recientes para el dashboard
+const allCards = await db.select().from(cards).orderBy(desc(cards.createdAt));
+const recentLogs = await db.select().from(accessLogs).orderBy(desc(accessLogs.scannedAt)).limit(10);
+---
+
+<Layout title="Admin Dashboard - TAGme">
+  <div class="min-h-screen bg-gray-100 dark:bg-ag-bg transition-colors duration-300">
+    <nav class="bg-emerald-800 dark:bg-ag-bg-alt text-white p-4 flex justify-between items-center shadow-md transition-colors duration-300">
+      <div class="flex items-center gap-2">
+        <img src="/logo.svg" alt="TAGme Logo" class="h-20 w-auto block dark:hidden invert brightness-0" />
+        <img src="/logo-dark.svg" alt="TAGme Logo" class="h-20 w-auto hidden dark:block invert brightness-0" />
+      </div>
+      <div class="flex items-center gap-4">
+        <span>Hola, {user.email}</span>
+        
+        <button id="theme-toggle" type="button" class="text-white hover:bg-emerald-700 dark:hover:bg-gray-800 rounded-lg text-sm p-2 transition-colors">
+          <Icon name="heroicons:moon" id="theme-toggle-dark-icon" class="hidden w-5 h-5" />
+          <Icon name="heroicons:sun" id="theme-toggle-light-icon" class="hidden w-5 h-5" />
+        </button>
+
+        <form action="/api/auth/logout" method="POST">
+          <button class="bg-orange-500 hover:bg-orange-600 px-3 py-1.5 rounded text-sm transition-colors flex items-center gap-2">
+            <Icon name="heroicons:arrow-right-start-on-rectangle" class="w-4 h-4" />
+            Cerrar Sesión
+          </button>
+        </form>
+      </div>
+    </nav>
+
+    <main class="p-6 max-w-6xl mx-auto space-y-6">
+      
+      <!-- Sección: Crear Nueva Tarjeta -->
+      <section class="bg-white dark:bg-ag-bg-alt p-6 rounded-lg shadow transition-colors duration-300">
+        <h2 class="text-2xl font-semibold mb-4 dark:text-white">Crear Nueva Tarjeta</h2>
+        <form id="createCardForm" action="/api/cards/create" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Nombre Completo</label>
+            <input type="text" name="name" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Empresa</label>
+            <input type="text" name="company" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Cargo / Posición</label>
+            <input type="text" name="position" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Correo Electrónico (para login de empleado)</label>
+            <input type="email" name="email" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">PIN de Acceso (4 dígitos)</label>
+            <input type="text" name="accessPin" required pattern="[0-9]{4}" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div class="md:col-span-2">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white border-b dark:border-gray-700 pb-2 mb-4 mt-2">Perfil Premium (Opcional)</h3>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Teléfono Móvil</label>
+            <input type="tel" name="phone" placeholder="+52..." class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Foto de Perfil (Sube una imagen, Máx 2MB)</label>
+            <input type="file" name="avatar" accept="image/*" class="mt-1 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 dark:file:bg-gray-800 text-emerald-700 dark:file:text-white hover:file:bg-emerald-100 dark:hover:file:bg-gray-700" />
+            <p id="fileError" class="text-red-500 text-xs mt-1 hidden">La imagen es demasiado pesada (máximo 2MB).</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">URL LinkedIn</label>
+            <input type="url" name="linkedIn" placeholder="https://linkedin.com/in/..." class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Breve Biografía / Descripción</label>
+            <textarea name="bio" rows="2" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white shadow-sm focus:border-emerald-500 focus:ring-emerald-500"></textarea>
+          </div>
+
+          <div class="md:col-span-2 flex justify-end mt-4">
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-6 rounded transition-colors flex items-center gap-2">
+              <Icon name="heroicons:user-plus" class="w-5 h-5" />
+              Generar Tarjeta
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Sección: Lista de Tarjetas -->
+      <section class="bg-white dark:bg-ag-bg-alt p-6 rounded-lg shadow transition-colors duration-300">
+        <h2 class="text-2xl font-semibold mb-4 dark:text-white">Tarjetas Activas</h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <thead class="bg-gray-50 dark:bg-ag-bg">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Nombre</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Cargo</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">URL Pública</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Acciones</th>
+              </tr>
+            </thead>
+            <tbody class="bg-white dark:bg-ag-bg-alt divide-y divide-gray-200 dark:divide-gray-700">
+              {allCards.map((card) => (
+                <tr>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">{card.name}</td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{card.position} en {card.company}</td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-emerald-700 dark:text-ag-green">
+                    <a href={`/tarjeta/${card.slug}`} target="_blank" class="flex items-center gap-1 hover:text-emerald-900 dark:hover:text-emerald-400 group" title="Ver Tarjeta">
+                      <Icon name="heroicons:eye-slash" class="w-5 h-5 group-hover:hidden" />
+                      <Icon name="heroicons:eye" class="w-5 h-5 hidden group-hover:block" />
+                      <span>Ver</span>
+                    </a>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <div class="flex justify-end gap-4 items-center">
+                      <a href={`/admin/edit/${card.id}`} class="text-indigo-600 hover:text-indigo-900 flex items-center gap-1" title="Editar">
+                        <Icon name="heroicons:pencil-square" class="w-5 h-5" />
+                      </a>
+                      <form action="/api/cards/delete" method="POST" onsubmit="return confirm('¿Estás seguro de que deseas eliminar esta tarjeta? Esta acción no se puede deshacer.');">
+                        <input type="hidden" name="cardId" value={card.id} />
+                        <button type="submit" class="text-red-600 hover:text-red-900 flex items-center gap-1" title="Eliminar">
+                          <Icon name="heroicons:trash" class="w-5 h-5" />
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {allCards.length === 0 && (
+                <tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No hay tarjetas creadas.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <script>
+        // Theme toggle logic for Admin Panel
+        var themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+        var themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+        
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            themeToggleLightIcon?.classList.remove('hidden');
+        } else {
+            themeToggleDarkIcon?.classList.remove('hidden');
+        }
+        
+        var themeToggleBtn = document.getElementById('theme-toggle');
+        themeToggleBtn?.addEventListener('click', function() {
+            themeToggleDarkIcon?.classList.toggle('hidden');
+            themeToggleLightIcon?.classList.toggle('hidden');
+            
+            if (localStorage.getItem('color-theme')) {
+                if (localStorage.getItem('color-theme') === 'light') {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                }
+            } else {
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                }
+            }
+        });
+
+        // Client-side 2MB file size validation
+        const form = document.getElementById('createCardForm') as HTMLFormElement;
+        const fileInput = document.querySelector('input[name="avatar"]') as HTMLInputElement;
+        const fileError = document.getElementById('fileError');
+        
+        fileInput?.addEventListener('change', () => {
+          if (fileInput.files && fileInput.files.length > 0) {
+            const fileSizeMB = fileInput.files[0].size / 1024 / 1024;
+            if (fileSizeMB > 2) {
+              fileError?.classList.remove('hidden');
+              fileInput.value = ''; // Limpiar el archivo para no enviarlo
+            } else {
+              fileError?.classList.add('hidden');
+            }
+          }
+        });
+      </script>
+    </main>
+  </div>
+</Layout>

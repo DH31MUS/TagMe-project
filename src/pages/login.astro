@@ -1,0 +1,105 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { verifySessionCookie } from '../lib/auth';
+import { Icon } from 'astro-icon/components';
+
+// Si ya tiene sesión activa, redirigir al dashboard/admin
+const token = Astro.cookies.get("tagme_session")?.value;
+if (token) {
+  const user = await verifySessionCookie(token);
+  if (user) {
+    return Astro.redirect("/admin");
+  }
+}
+---
+
+<Layout title="Iniciar Sesión - TAGme Admin">
+  <div class="min-h-screen bg-gray-50 dark:bg-ag-bg flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors duration-300 relative">
+    
+    <!-- Theme Toggle -->
+    <div class="absolute top-4 right-4">
+      <button id="theme-toggle" type="button" class="text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-lg text-sm p-2.5 transition-colors">
+        <Icon name="heroicons:moon" id="theme-toggle-dark-icon" class="hidden w-6 h-6" />
+        <Icon name="heroicons:sun" id="theme-toggle-light-icon" class="hidden w-6 h-6" />
+      </button>
+    </div>
+
+    <div class="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
+      <img src="/logo.svg" alt="TAGme Logo" class="h-24 w-auto mb-4 block dark:hidden" />
+      <img src="/logo-dark.svg" alt="TAGme Logo" class="h-24 w-auto mb-4 hidden dark:block" />
+      <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+        Panel de Administración
+      </h2>
+      <p class="mt-2 text-center text-sm text-gray-600">
+        Control de acceso corporativo
+      </p>
+    </div>
+
+    <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+      <div class="bg-white dark:bg-ag-bg-alt py-8 px-4 shadow sm:rounded-lg sm:px-10 transition-colors duration-300">
+        <form class="space-y-6" action="/api/auth/login" method="POST">
+          <div>
+            <label for="email" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Correo Electrónico
+            </label>
+            <div class="mt-1">
+              <input id="email" name="email" type="email" autocomplete="email" required class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm">
+            </div>
+          </div>
+
+          <div>
+            <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Contraseña
+            </label>
+            <div class="mt-1">
+              <input id="password" name="password" type="password" autocomplete="current-password" required class="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-ag-bg dark:text-white rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm">
+            </div>
+          </div>
+
+          <div>
+            <button type="submit" class="w-full flex justify-center items-center gap-2 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-emerald-800 hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-800 transition-colors">
+              <Icon name="heroicons:arrow-right-end-on-rectangle" class="w-5 h-5" />
+              Iniciar Sesión
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Theme toggle logic for Login Panel
+    var themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+    var themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+    
+    if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        themeToggleLightIcon?.classList.remove('hidden');
+    } else {
+        themeToggleDarkIcon?.classList.remove('hidden');
+    }
+    
+    var themeToggleBtn = document.getElementById('theme-toggle');
+    themeToggleBtn?.addEventListener('click', function() {
+        themeToggleDarkIcon?.classList.toggle('hidden');
+        themeToggleLightIcon?.classList.toggle('hidden');
+        
+        if (localStorage.getItem('color-theme')) {
+            if (localStorage.getItem('color-theme') === 'light') {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('color-theme', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('color-theme', 'light');
+            }
+        } else {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('color-theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('color-theme', 'dark');
+            }
+        }
+    });
+  </script>
+</Layout>

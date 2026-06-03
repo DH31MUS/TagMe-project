@@ -1,0 +1,53 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { db } from '../db';
+import { cards } from '../db/schema';
+import { eq } from 'drizzle-orm';
+
+// Aquí simulamos el acceso de empleado buscando por email
+// Nota: en producción, esto requeriría un login propio para empleados
+const { searchParams } = Astro.url;
+const email = searchParams.get('email');
+
+if (!email) {
+  // Simularemos un login temporal: redirige a un login de empleado (o solicita email en URL)
+  return new Response("Añade ?email=tu-correo al URL para ver tu tarjeta", { status: 400 });
+}
+
+const [card] = await db.select().from(cards).where(eq(cards.email, email));
+
+if (!card) {
+  return new Response("No se encontró tarjeta para este correo", { status: 404 });
+}
+---
+
+<Layout title="Mi Tarjeta - TAGme">
+  <main class="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow-xl overflow-hidden">
+      <div class="bg-blue-600 px-6 py-4">
+        <h2 class="text-xl font-bold text-white text-center">Dashboard de Empleado</h2>
+      </div>
+      <div class="p-6">
+        <div class="text-center">
+          <p class="text-gray-500">Bienvenido,</p>
+          <h3 class="text-2xl font-bold text-gray-900">{card.name}</h3>
+        </div>
+
+        <div class="mt-8">
+          <p class="text-center text-sm text-gray-500 mb-2">Este es el enlace de tu tarjeta pública:</p>
+          <div class="bg-gray-100 p-3 rounded-md text-center break-all text-blue-600 font-medium">
+            <a href={`/tarjeta/${card.slug}`} target="_blank">
+              {Astro.url.origin}/tarjeta/{card.slug}
+            </a>
+          </div>
+        </div>
+
+        <div class="mt-8 text-center border-t pt-6">
+          <p class="text-gray-600">Tu PIN de seguridad es:</p>
+          <p class="text-3xl font-mono font-bold tracking-widest mt-2">{card.accessPin}</p>
+          <p class="text-xs text-gray-400 mt-2">No compartas tu PIN. Solo muéstralo al personal de seguridad.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</Layout>
